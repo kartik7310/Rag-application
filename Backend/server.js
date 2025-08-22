@@ -4,6 +4,8 @@ import cors from "cors";
 import path from "path";
 import { Queue } from 'bullmq';
 import { cwd } from "process";
+import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import { QdrantVectorStore } from "@langchain/qdrant";
 // import { fileURLToPath } from "url";
 
 const queue = new Queue("file-upload-queue", { connection: { host: 'localhost', port: 6379 } }); // Initialize BullMQ queue 
@@ -14,6 +16,9 @@ const queue = new Queue("file-upload-queue", { connection: { host: 'localhost', 
 
 
 // Multer storage setup
+
+
+     
 const storage = multer.diskStorage({
 destination: (req, file, cb) => {
     cb(null, "uploads/"); // relative folder
@@ -34,7 +39,7 @@ app.use(cors({ origin: "http://localhost:3000" }));
 
 // Routes
 app.get("/", (_, res) => {
-  res.json({ message: "Server running 🚀" });
+  res.json({ message: "Server running " });
 });
 
 app.post("/upload", upload.single("file"), async (req, res) => {
@@ -52,6 +57,27 @@ app.post("/upload", upload.single("file"), async (req, res) => {
   });
 });
 
+app.get("/chat",async (req,res)=>{
+  const query = "You may also want to check grammar"
+      const embeddings = new GoogleGenerativeAIEmbeddings({
+            apiKey:"AIzaSyDKj-nV1qQyvzfLKq8xbGfh2GZzlx4mQ4Y",
+            model: "embedding-001",
+          });
+
+   const vectorStore = await QdrantVectorStore.fromExistingCollection(embeddings, {
+          url: "http://localhost:6333",
+          collectionName: "langchainjs-testing",
+        });
+      const retriever = vectorStore.asRetriever({
+    k: 2,
+  });
+const results = await retriever.invoke(query);
+console.log("result here ", results);
+res.json({results: results });
+
+
+
+})
 // Start server
 const PORT = 8080;
 app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));

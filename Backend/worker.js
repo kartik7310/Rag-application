@@ -11,49 +11,31 @@ const worker = new Worker(
     if (job.name === "file-upload") {
       const data = JSON.parse(job.data);
       console.log(`JOB:`, data);
-      /*
-//path:data.path
-read the pdf from path
-make chunk the pdf
-all the openai embeding for every chunk
-store the chunk into vc database (qurdrant db )
+      try {
+        const loader = new PDFLoader(data.path);
+        const docs = await loader.load();
 
+        const textSplitter = new CharacterTextSplitter({ chunkSize: 300, chunkOverlap: 0 });
+        const chunkedDocs = await textSplitter.splitDocuments(docs);
+        console.log("chunkedDocs", chunkedDocs);
 
-    */
-      //load the pdf
-      const loader = new PDFLoader(data.path);
-      const docs = await loader.load();
-      console.log("docs is here", docs);
+        const embeddings = new GoogleGenerativeAIEmbeddings({
+          apiKey:"AIzaSyDKj-nV1qQyvzfLKq8xbGfh2GZzlx4mQ4Y",
+          model: "embedding-001",
+        });
 
-      // const textSplitter = new CharacterTextSplitter({
-      //   chunkSize: 300,
-      //   chunkOverlap: 0,
-      // });
-      // const texts = await textSplitter.splitText(docs);
-      // console.log("text is here", texts);
+        const vectorStore = await QdrantVectorStore.fromExistingCollection(embeddings, {
+          url: "http://localhost:6333",
+          collectionName: "langchainjs-testing",
+        });
 
-      // initialize Gemini embeddings
-      const embeddings = new GoogleGenerativeAIEmbeddings({
-        apiKey: process.env.GEMINI_API_KEY,
-        model: "embedding-001",
-      });
-
-      //vector embeding
-      const client = new QdrantClient("http://localhost:6333");
-
-      const vectorStore = await QdrantVectorStore.fromDocuments(
-        docs,
-        embeddings,
-        {
-          client,
-          collectionName: "pdf-collection",
-        }
-      );
-
-      console.log("vector embeddings created",vectorStore);
-
+        await vectorStore.addDocuments(chunkedDocs);
+        console.log("vector embeddings created");
+      } catch (e) {
+        console.error("Error in worker flow:", e);
+      }
     }
   },
   { concurrency: 100, connection: { host: "localhost", port: 6379 } }
 );
-console.log("worker is started here");
+console.log("worker started");
